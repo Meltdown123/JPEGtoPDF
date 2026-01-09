@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
+    <title>JPEG към PDF Конвертор</title>
+    <style>
+        /* --- CSS ЗА ВСИЧКИ УСТРОЙСТВА --- */
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background: #f0f2f5;
+            color: #333;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ЗАГЛАВИЕ */
+        .header {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            padding: 25px;
+            text-align: center;
+            color: white;
+        }
+        .header h1 { font-size: 1.5rem; margin-bottom: 5px; }
+        .header p { opacity: 0.9; font-size: 0.9rem; }
+
+        /* ОСНОВНА ЧАСТ */
+        .content { padding: 20px; }
+
+        /* ЗОНА ЗА КАЧВАНЕ */
+        .upload-zone {
+            border: 2px dashed #cbd5e0;
+            border-radius: 12px;
+            padding: 30px 20px;
+            text-align: center;
+            background: #f8fafc;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+        .upload-zone.drag-active {
+            border-color: #4facfe;
+            background: #eefbff;
+            transform: scale(1.01);
+        }
+
+        .icon { font-size: 3rem; display: block; margin-bottom: 10px; }
+
+        /* БУТОНИ ЗА КАЧВАНЕ */
+        .btn-row {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .btn {
+            border: none;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 160px;
+            justify-content: center;
+        }
+        .btn:active { transform: scale(0.96); }
+
+        .btn-upload { background: #4facfe; color: white; box-shadow: 0 4px 10px rgba(79, 172, 254, 0.3); }
+        .btn-camera { background: #00f2fe; color: #005c4b; box-shadow: 0 4px 10px rgba(0, 242, 254, 0.3); }
+        
+        /* СЛАЙДЕР ЗА КАЧЕСТВО */
+        .quality-box {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+        }
+        .range-slider {
+            width: 100%;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+
+        /* ГАЛЕРИЯ СНИМКИ */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .img-card {
+            position: relative;
+            padding-bottom: 100%; /* Квадрат */
+            background: #eee;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            animation: fadeIn 0.3s ease;
+        }
+
+        .img-card img {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 5px; right: 5px;
+            background: rgba(255, 59, 48, 0.9);
+            color: white;
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            border: none;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 5;
+        }
+
+        /* ГЛАВЕН БУТОН ЗА КОНВЕРТИРАНЕ */
+        .action-area {
+            text-align: center;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+
+        .btn-convert {
+            background: linear-gradient(90deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+            width: 100%;
+            padding: 16px;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            box-shadow: 0 4px 15px rgba(56, 239, 125, 0.4);
+        }
+        .btn-convert:disabled {
+            background: #ccc;
+            transform: none;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-clear {
+            background: transparent;
+            color: #ff4757;
+            font-size: 0.9rem;
+            text-decoration: underline;
+        }
+
+        /* LOADING */
+        .overlay {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.95);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+        .spinner {
+            width: 50px; height: 50px;
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #4facfe;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* ИНФО ЗА БРОЙ */
+        .counter {
+            text-align: right;
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>📄 JPEG към PDF</h1>
+            <p>Оптимизиран конвертор • До 40 снимки</p>
+        </div>
+
+        <div class="content">
+            <div class="upload-zone" id="dropZone">
+                <span class="icon">📷</span>
+                <p>Добавете снимки тук</p>
+                <p style="font-size: 0.8rem; color: #888; margin-top: 5px;">Работи с Галерия и Камера</p>
+
+                <div class="btn-row">
+                    <input type="file" id="fileInput" multiple accept="image/jpeg, image/png, image/jpg" style="display: none;">
+                    <button class="btn btn-upload" onclick="document.getElementById('fileInput').click()">
+                        📁 Галерия / Файлове
+                    </button>
+
+                    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display: none;">
+                    <button class="btn btn-camera" onclick="document.getElementById('cameraInput').click()">
+                        📸 Снимай сега
+                    </button>
+                </div>
+            </div>
+
+            <div class="quality-box">
+                <div style="display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 5px;">
+                    <span>Качество / Компресия</span>
+                    <span id="qualityText">100%</span>
+                </div>
+                <input type="range" id="qualityRange" class="range-slider" min="10" max="100" value="100">
+                <div style="font-size: 0.75rem; color: #888; margin-top: 5px; display: flex; justify-content: space-between;">
+                    <span>Малък размер</span>
+                    <span>Макс. качество</span>
+                </div>
+            </div>
+
+            <div class="counter">Снимки: <span id="count">0</span>/40</div>
+            <div class="grid" id="grid">
+                </div>
+
+            <div class="action-area">
+                <button class="btn btn-convert" id="convertBtn" disabled onclick="generatePDF()">
+                    🚀 Конвертирай и Свали PDF
+                </button>
+                <button class="btn btn-clear" id="clearBtn" style="display: none;" onclick="clearAll()">
+                    Изчисти всички снимки
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="loader">
+        <div class="spinner"></div>
+        <h3 style="margin-top: 20px; color: #333;">Обработка...</h3>
+        <p id="progressText" style="color: #666;">Моля изчакайте</p>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        // --- КОНФИГУРАЦИЯ ---
+        let images = [];
+        const MAX_IMAGES = 40;
+        
+        // DOM Елементи
+        const els = {
+            fileInput: document.getElementById('fileInput'),
+            cameraInput: document.getElementById('cameraInput'),
+            dropZone: document.getElementById('dropZone'),
+            grid: document.getElementById('grid'),
+            convertBtn: document.getElementById('convertBtn'),
+            clearBtn: document.getElementById('clearBtn'),
+            count: document.getElementById('count'),
+            loader: document.getElementById('loader'),
+            progressText: document.getElementById('progressText'),
+            qualityRange: document.getElementById('qualityRange'),
+            qualityText: document.getElementById('qualityText')
+        };
+
+        // --- EVENT LISTENERS ---
+
+        // 1. Файлове от галерия
+        els.fileInput.addEventListener('change', (e) => handleFiles(e.target.files));
+        
+        // 2. Файлове от камера
+        els.cameraInput.addEventListener('change', (e) => handleFiles(e.target.files));
+
+        // 3. Слайдер качество
+        els.qualityRange.addEventListener('input', (e) => {
+            els.qualityText.textContent = e.target.value + '%';
+        });
+
+        // 4. Drag & Drop ефекти
+        els.dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            els.dropZone.classList.add('drag-active');
+        });
+        
+        ['dragleave', 'drop'].forEach(evt => {
+            els.dropZone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                els.dropZone.classList.remove('drag-active');
+            });
+        });
+
+        els.dropZone.addEventListener('drop', (e) => {
+            handleFiles(e.dataTransfer.files);
+        });
+
+        // --- ЛОГИКА ---
+
+        async function handleFiles(fileList) {
+            if (!fileList || fileList.length === 0) return;
+
+            // Проверка за лимит
+            if (images.length + fileList.length > MAX_IMAGES) {
+                alert(`Можете да качите максимум ${MAX_IMAGES} снимки общо.`);
+                return;
+            }
+
+            showLoader(true, "Обработка на изображения...");
+            
+            // Кратка пауза за да се рендира лоудъра
+            await new Promise(r => setTimeout(r, 50));
+
+            for (let file of fileList) {
+                if (!file.type.match('image.*')) continue;
+
+                try {
+                    const processedImage = await processImage(file);
+                    images.push(processedImage);
+                } catch (err) {
+                    console.error("Грешка с файл:", file.name, err);
+                }
+            }
+
+            // Нулиране на inputs за да може да се избере същия файл пак
+            els.fileInput.value = '';
+            els.cameraInput.value = '';
+
+            updateUI();
+            showLoader(false);
+        }
+
+        // Обработка и преоразмеряване (за пестене на памет при 40 снимки)
+        function processImage(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        
+                        // Ограничаваме резолюцията до 1500px (достатъчно за А4, леко за RAM)
+                        const MAX_DIM = 1500;
+                        if (width > MAX_DIM || height > MAX_DIM) {
+                            const ratio = Math.min(MAX_DIM / width, MAX_DIM / height);
+                            width *= ratio;
+                            height *= ratio;
+                        }
+
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+
+                        resolve({
+                            id: Date.now() + Math.random(),
+                            src: canvas.toDataURL('image/jpeg', 0.85), // Лека компресия за превю
+                            width: width,
+                            height: height
+                        });
+                    };
+                    img.onerror = reject;
+                    img.src = e.target.result;
+                };
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function updateUI() {
+            els.grid.innerHTML = '';
+            els.count.textContent = images.length;
+            
+            if (images.length > 0) {
+                els.convertBtn.disabled = false;
+                els.convertBtn.innerHTML = `🚀 Конвертирай ${images.length} снимки в PDF`;
+                els.clearBtn.style.display = 'inline-block';
+            } else {
+                els.convertBtn.disabled = true;
+                els.convertBtn.innerHTML = '🚀 Конвертирай и Свали PDF';
+                els.clearBtn.style.display = 'none';
+            }
+
+            images.forEach((img, index) => {
+                const div = document.createElement('div');
+                div.className = 'img-card';
+                div.innerHTML = `
+                    <img src="${img.src}" alt="img">
+                    <button class="delete-btn" onclick="removeImage(${img.id})">×</button>
+                `;
+                els.grid.appendChild(div);
+            });
+        }
+
+        window.removeImage = function(id) {
+            images = images.filter(img => img.id !== id);
+            updateUI();
+        }
+
+        window.clearAll = function() {
+            if (confirm('Сигурни ли сте, че искате да изтриете всички снимки?')) {
+                images = [];
+                updateUI();
+            }
+        }
+
+        // --- ГЕНЕРИРАНЕ НА PDF ---
+        async function generatePDF() {
+            if (images.length === 0) return;
+
+            showLoader(true, "Генериране на PDF...");
+            await new Promise(r => setTimeout(r, 100)); // UI Refresh
+
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                
+                const pageWidth = doc.internal.pageSize.getWidth();
+                const pageHeight = doc.internal.pageSize.getHeight();
+                const margin = 10;
+                
+                // Взимаме качеството от слайдера (0.1 - 1.0)
+                const quality = els.qualityRange.value / 100;
+
+                for (let i = 0; i < images.length; i++) {
+                    if (i > 0) doc.addPage();
+                    
+                    const imgData = images[i];
+                    
+                    // Изчисляване на размерите за пасване в страницата
+                    const availWidth = pageWidth - (margin * 2);
+                    const availHeight = pageHeight - (margin * 2);
+                    const imgRatio = imgData.width / imgData.height;
+
+                    let finalW = availWidth;
+                    let finalH = finalW / imgRatio;
+
+                    // Ако е твърде висока, оразмеряваме по височина
+                    if (finalH > availHeight) {
+                        finalH = availHeight;
+                        finalW = finalH * imgRatio;
+                    }
+
+                    // Центриране
+                    const x = (pageWidth - finalW) / 2;
+                    const y = (pageHeight - finalH) / 2;
+
+                    // Добавяне в PDF с избраното компресиране
+                    doc.addImage(
+                        imgData.src, 
+                        'JPEG', 
+                        x, y, finalW, finalH, 
+                        undefined, 
+                        quality < 1 ? 'FAST' : 'SLOW' // Оптимизация
+                    );
+                }
+
+                const filename = `Images_Scan_${new Date().toISOString().slice(0,10)}.pdf`;
+                doc.save(filename);
+                
+                setTimeout(() => {
+                    showLoader(false);
+                    alert("✅ Готово! PDF файлът е изтеглен.");
+                }, 500);
+
+            } catch (err) {
+                console.error(err);
+                showLoader(false);
+                alert("❌ Възникна грешка при конвертирането.");
+            }
+        }
+
+        function showLoader(show, text = "") {
+            els.loader.style.display = show ? 'flex' : 'none';
+            if (text) els.progressText.textContent = text;
+        }
+    </script>
+</body>
+</html>
